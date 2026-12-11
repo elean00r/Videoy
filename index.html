@@ -274,6 +274,14 @@ const SHORT_VIDEO_IDS = {
   v1: { provider: "videy", id: "6Ep9Zpos1" }
 };
 
+// ORIGINAL IDs are also recognized, so older/shared links keep working.
+// Add each new original ID here when you want automatic provider detection.
+const ORIGINAL_VIDEO_IDS = {
+  "b0jaD": { provider: "quax", id: "b0jaD" },
+  "UTtkQPCYS": { provider: "aceimg", id: "UTtkQPCYS" },
+  "6Ep9Zpos1": { provider: "videy", id: "6Ep9Zpos1" }
+};
+
 function getIdFromUrl(url) {
   const cleanPath = url.pathname.replace(/\/+$/, "");
   const filename = cleanPath.split("/").pop() || "";
@@ -353,15 +361,25 @@ function getVideoSource() {
     throw new Error("Invalid video ID.");
   }
 
-  // First check whether the supplied ID is a short alias (q1, a1, v1).
+  // First check short aliases (q1, a1, v1).
   const shortEntry = SHORT_VIDEO_IDS[safeId.toLowerCase()];
-
   if (shortEntry) {
     const selectedProvider = PROVIDERS[shortEntry.provider];
     return {
       url: selectedProvider.base + encodeURIComponent(shortEntry.id) + ".mp4",
       id: shortEntry.id,
       provider: shortEntry.provider
+    };
+  }
+
+  // Then recognize known original IDs, even when provider= is omitted.
+  const originalEntry = ORIGINAL_VIDEO_IDS[safeId];
+  if (originalEntry) {
+    const selectedProvider = PROVIDERS[originalEntry.provider];
+    return {
+      url: selectedProvider.base + encodeURIComponent(originalEntry.id) + ".mp4",
+      id: originalEntry.id,
+      provider: originalEntry.provider
     };
   }
 
