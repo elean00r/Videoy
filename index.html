@@ -219,118 +219,155 @@ VIEW MORE
 <script>
 
 /* =================================
-   VIDEO SOURCE DETECTION
+   MULTI-HOSTING VIDEO SOURCE
 ================================= */
 
 const params = new URLSearchParams(location.search);
 
 const video = document.getElementById("video");
 const videoError = document.getElementById("videoError");
-
 const mainChannel = document.getElementById("mainChannel");
 const list = document.getElementById("list");
 
 /*
-Supported methods:
+  SUPPORTED HOSTS
 
-1. Direct URL:
-?url=https%3A%2F%2Fcdn.aceimg.com%2FUTtkQPCYS.mp4
+  Videy:
+  https://cdn2.videy.co/VIDEO_ID.mp4
 
-2. Videy ID:
-?id=6Ep9Zpos1
+  Aceimg:
+  https://cdn.aceimg.com/VIDEO_ID.mp4
 
-3. Aceimg ID:
-?provider=aceimg&id=UTtkQPCYS
+  Qu.ax:
+  https://qu.ax/VIDEO_ID.mp4
+
+  PLAYER URL EXAMPLES:
+
+  ?provider=videy&id=6Ep9Zpos1
+  ?provider=aceimg&id=UTtkQPCYS
+  ?provider=quax&id=b0jaD
+
+  You can also pass a full direct MP4 URL:
+  ?url=https%3A%2F%2Fcdn.aceimg.com%2FUTtkQPCYS.mp4
 */
 
-function getVideoSource(){
+const PROVIDERS = {
+  videy: {
+    base: "https://cdn2.videy.co/",
+    host: "cdn2.videy.co"
+  },
+  aceimg: {
+    base: "https://cdn.aceimg.com/",
+    host: "cdn.aceimg.com"
+  },
+  quax: {
+    base: "https://qu.ax/",
+    host: "qu.ax"
+  }
+};
 
+function getIdFromUrl(url) {
+  const cleanPath = url.pathname.replace(/\/+$/, "");
+  const filename = cleanPath.split("/").pop() || "";
+  return filename.replace(/\.mp4$/i, "");
+}
+
+function validateDirectVideoUrl(value) {
+  let parsed;
+
+  try {
+    parsed = new URL(value);
+  } catch (error) {
+    throw new Error("Invalid video URL.");
+  }
+
+  const allowedHosts = [
+    "qu.ax",
+    "cdn.aceimg.com",
+    "cdn2.videy.co"
+  ];
+
+  const cleanPath = parsed.pathname.replace(/\/+$/, "");
+
+  if (
+    parsed.protocol !== "https:" ||
+    parsed.username ||
+    parsed.password ||
+    !allowedHosts.includes(parsed.hostname.toLowerCase()) ||
+    !cleanPath.toLowerCase().endsWith(".mp4")
+  ) {
+    throw new Error(
+      "Use a direct HTTPS MP4 link from Qu.ax, Aceimg, or Videy."
+    );
+  }
+
+  // Remove a trailing slash after .mp4, if the supplied link has one.
+  parsed.pathname = cleanPath;
+
+  return parsed;
+}
+
+function getVideoSource() {
   const directUrl = params.get("url");
-  const id = params.get("id");
-  const provider = (params.get("provider") || "videy").toLowerCase();
+  const rawId = params.get("id");
+  const providerName = (params.get("provider") || "videy").toLowerCase();
 
-  // METHOD 1: FULL VIDEO URL
-  if(directUrl){
+  // METHOD 1: FULL DIRECT MP4 URL
+  if (directUrl) {
+    const parsed = validateDirectVideoUrl(directUrl);
 
-    let parsed;
+    let detectedProvider = "direct";
 
-    try{
-      parsed = new URL(directUrl);
-    }catch(error){
-      throw new Error("Invalid video URL.");
-    }
-
-    if(
-      parsed.protocol !== "https:" ||
-      parsed.username ||
-      parsed.password ||
-      !parsed.pathname.toLowerCase().endsWith(".mp4")
-    ){
-      throw new Error("Only direct HTTPS MP4 URLs are supported.");
-    }
+    if (parsed.hostname === "qu.ax") detectedProvider = "quax";
+    if (parsed.hostname === "cdn.aceimg.com") detectedProvider = "aceimg";
+    if (parsed.hostname === "cdn2.videy.co") detectedProvider = "videy";
 
     return {
       url: parsed.href,
       id: getIdFromUrl(parsed),
-      provider: "direct"
+      provider: detectedProvider
     };
   }
 
-  // METHOD 2: VIDEO ID
-  if(!id){
+  // METHOD 2: PROVIDER + VIDEO ID
+  // Existing recommendation links (?id=...) continue to use Videy.
+  if (!rawId) {
     return {
-      url: "https://cdn2.videy.co/2RUb0Ci91.mp4",
+      url: PROVIDERS.videy.base + "2RUb0Ci91.mp4",
       id: "2RUb0Ci91",
       provider: "videy"
     };
   }
 
-  const safeId = id.trim();
+  const safeId = rawId.trim();
 
-  if(!/^[a-zA-Z0-9_-]+$/.test(safeId)){
+  if (!/^[a-zA-Z0-9_-]+$/.test(safeId)) {
     throw new Error("Invalid video ID.");
   }
 
-  // PROVIDER CONFIGURATION
-  const providers = {
-    videy: "https://cdn2.videy.co/",
-    aceimg: "https://cdn.aceimg.com/"
-  };
+  const selectedProvider = PROVIDERS[providerName];
 
-  if(!providers[provider]){
-    throw new Error("Unknown video provider: " + provider);
+  if (!selectedProvider) {
+    throw new Error("Unknown video provider. Use quax, aceimg, or videy.");
   }
 
   return {
-    url: providers[provider] + encodeURIComponent(safeId) + ".mp4",
+    url: selectedProvider.base + encodeURIComponent(safeId) + ".mp4",
     id: safeId,
-    provider: provider
+    provider: providerName
   };
 }
 
-function getIdFromUrl(url){
+let source = null;
 
-  const filename = url.pathname.split("/").pop();
-
-  return filename.replace(/\.mp4$/i,"");
-}
-
-let source;
-
-try{
-
+try {
   source = getVideoSource();
-
   video.src = source.url;
   video.load();
-
-}catch(error){
-
+} catch (error) {
   console.error(error);
-
   videoError.style.display = "block";
   videoError.textContent = error.message;
-
 }
 
 /* =================================
