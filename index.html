@@ -241,14 +241,14 @@ const list = document.getElementById("list");
   Qu.ax:
   https://qu.ax/VIDEO_ID.mp4
 
-  PLAYER URL EXAMPLES:
+  SHORT ALIAS URL EXAMPLES:
 
-  ?provider=videy&id=6Ep9Zpos1
-  ?provider=aceimg&id=UTtkQPCYS
-  ?provider=quax&id=b0jaD
+  ?id=q1  -> Qu.ax: b0jaD
+  ?id=a1  -> Aceimg: UTtkQPCYS
+  ?id=v1  -> Videy: 6Ep9Zpos1
 
-  You can also pass a full direct MP4 URL:
-  ?url=https%3A%2F%2Fcdn.aceimg.com%2FUTtkQPCYS.mp4
+  Existing Videy IDs and provider/id URLs remain supported.
+  You can also pass a full direct MP4 URL using ?url=...
 */
 
 const PROVIDERS = {
@@ -264,6 +264,14 @@ const PROVIDERS = {
     base: "https://qu.ax/",
     host: "qu.ax"
   }
+};
+
+// SHORT, CUSTOM IDs. Add new videos here using a unique alias.
+// Format: alias: { provider: "host", id: "original video ID" }
+const SHORT_VIDEO_IDS = {
+  q1: { provider: "quax", id: "b0jaD" },
+  a1: { provider: "aceimg", id: "UTtkQPCYS" },
+  v1: { provider: "videy", id: "6Ep9Zpos1" }
 };
 
 function getIdFromUrl(url) {
@@ -345,6 +353,19 @@ function getVideoSource() {
     throw new Error("Invalid video ID.");
   }
 
+  // First check whether the supplied ID is a short alias (q1, a1, v1).
+  const shortEntry = SHORT_VIDEO_IDS[safeId.toLowerCase()];
+
+  if (shortEntry) {
+    const selectedProvider = PROVIDERS[shortEntry.provider];
+    return {
+      url: selectedProvider.base + encodeURIComponent(shortEntry.id) + ".mp4",
+      id: shortEntry.id,
+      provider: shortEntry.provider
+    };
+  }
+
+  // Backward compatibility: explicit provider + original video ID.
   const selectedProvider = PROVIDERS[providerName];
 
   if (!selectedProvider) {
