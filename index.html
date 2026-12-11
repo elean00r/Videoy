@@ -345,7 +345,23 @@ function getVideoSource() {
     };
   }
 
-  // METHOD 3: OLD FORMAT (?provider=aceimg&id=...)
+  // METHOD 3: RECOGNIZE KNOWN VIDEO IDS WITHOUT ?provider=
+  // Add IDs here when their hosting provider is known.
+  const ID_PROVIDER_MAP = {
+    "UTtkQPCYS": "aceimg"
+  };
+
+  if (!providerParam && ID_PROVIDER_MAP[safeId]) {
+    const detectedProvider = ID_PROVIDER_MAP[safeId];
+    const detectedSource = PROVIDERS[detectedProvider];
+    return {
+      url: detectedSource.base + encodeURIComponent(safeId) + ".mp4",
+      id: safeId,
+      provider: detectedProvider
+    };
+  }
+
+  // METHOD 4: OLD FORMAT (?provider=aceimg&id=...)
   // Kept so previously shared links do not break.
   const providerName = providerParam || "videy";
   const selectedProvider = PROVIDERS[providerName];
